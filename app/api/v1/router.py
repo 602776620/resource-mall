@@ -14,5 +14,7 @@ api_router.include_router(products.admin_router, prefix="/admin", tags=["admin"]
 api_router.include_router(orders.router, prefix="/orders", tags=["orders"])
 api_router.include_router(orders.admin_router, prefix="/admin/orders", tags=["admin-orders"])
 api_router.include_router(coupons.router, tags=["coupons"])
+# T08：券码后台（批量生成/停用/使用明细；04 §6）
+api_router.include_router(coupons.admin_router, prefix="/admin/coupons", tags=["admin"])
 # T07：资源文件签名短链 /files/{token}（无鉴权，验签+消费前复核 paid；04 §5 / 06 红线）
 api_router.include_router(files.router)
