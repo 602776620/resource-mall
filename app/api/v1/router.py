@@ -1,7 +1,7 @@
 """API v1 聚合路由（07 §6：统一 /api/v1）。"""
 from fastapi import APIRouter
 
-from app.api.v1 import auth, coupons, files, orders, products, users
+from app.api.v1 import admin, auth, coupons, files, orders, products, users
 
 api_router = APIRouter()
 
@@ -16,5 +16,7 @@ api_router.include_router(orders.admin_router, prefix="/admin/orders", tags=["ad
 api_router.include_router(coupons.router, tags=["coupons"])
 # T08：券码后台（批量生成/停用/使用明细；04 §6）
 api_router.include_router(coupons.admin_router, prefix="/admin/coupons", tags=["admin"])
+# T09：管理后台（概览/用户/审计；04 §6）
+api_router.include_router(admin.admin_router, prefix="/admin", tags=["admin"])
 # T07：资源文件签名短链 /files/{token}（无鉴权，验签+消费前复核 paid；04 §5 / 06 红线）
 api_router.include_router(files.router)

@@ -45,6 +45,8 @@ export interface AdminOrder extends Order {
 export interface AdminOrderDetail extends AdminOrder {
   file_name: string | null;
   file_size: number | null;
+  revoked_at: string | null;
+  revoke_reason: string | null;
   download_logs: { ip: string | null; user_agent: string | null; created_at: string }[];
 }
 
