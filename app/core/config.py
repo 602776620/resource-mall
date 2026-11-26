@@ -31,6 +31,13 @@ class Settings(BaseSettings):
     download_window_days: int = 7
     app_env: str = "dev"
 
+    # 接口限流（05 §5，滑窗，次/分钟）
+    rl_login_ip_per_min: int = 5
+    rl_order_ip_per_min: int = 10
+    rl_download_user_per_min: int = 20
+    rl_write_ip_per_min: int = 60
+    rl_window_seconds: int = 60
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

@@ -181,7 +181,9 @@ def test_download_range_resume(client, db):
 
 # ---- 3. 限流：7 天 50 次，第 51 次 429（文案含剩余窗口）----
 
-def test_download_quota_exceed_51st_429(client, db):
+def test_download_quota_exceed_51st_429(client, db, monkeypatch):
+    # 51 次签发 > route 20/min 限流，放大避免自炸（配额断言走 dl:quota:*）
+    monkeypatch.setattr(settings, "rl_download_user_per_min", 1000)
     no, u, p, _ = _mk_paid_order(client, username="alice")
     _clear_quota_for(db, no)
     quota = settings.download_quota  # 50
@@ -301,16 +303,16 @@ def test_quota_fallback_db_when_redis_down(client, db, monkeypatch):
 # ---- 7. IP 归一化（INET 列防御）----
 
 def test_sanitize_ip():
-    from app.services.download_service import _sanitize_ip
+    from app.core.iputil import sanitize_ip
 
-    assert _sanitize_ip("1.2.3.4") == "1.2.3.4"
-    assert _sanitize_ip("2001:db8::1") == "2001:db8::1"
-    assert _sanitize_ip("::ffff:1.2.3.4") == "1.2.3.4"  # IPv4-mapped → IPv4
+    assert sanitize_ip("1.2.3.4") == "1.2.3.4"
+    assert sanitize_ip("2001:db8::1") == "2001:db8::1"
+    assert sanitize_ip("::ffff:1.2.3.4") == "1.2.3.4"  # IPv4-mapped → IPv4
     # 非法值（测试客户端 / 代理垃圾）→ None，避免 INET 插入 500
-    assert _sanitize_ip("testclient") is None
-    assert _sanitize_ip("") is None
-    assert _sanitize_ip(None) is None
-    assert _sanitize_ip("not-an-ip") is None
+    assert sanitize_ip("testclient") is None
+    assert sanitize_ip("") is None
+    assert sanitize_ip(None) is None
+    assert sanitize_ip("not-an-ip") is None
 
 
 # ---- 8. P4 并发（09 §1 P4-3 / §3：线程池 + 真实连接池，恰好 N 成功，禁止模糊断言）----

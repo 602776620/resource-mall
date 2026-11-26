@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.deps import get_db, require_admin
 from app.core.exceptions import BizError
+from app.core.rate_limit import rl_write_ip
 from app.db.models import Coupon, CouponUsage, Order, User
 from app.schemas.coupon import (
     CouponBatchOut,
@@ -68,6 +69,7 @@ def create_coupons(
     request: Request,
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
+    _: None = Depends(rl_write_ip),
 ) -> CouponBatchOut:
     """批量生成 1~100 张券（04 §6）：code 唯一 C+11 位；审计 coupon.create。"""
     # 先在 DB 侧取已有 code 全集做去重（必须在 add() 之前：
@@ -123,6 +125,7 @@ def disable_coupon(
     request: Request,
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
+    _: None = Depends(rl_write_ip),
 ) -> CouponOut:
     """停用券（04 §6）：is_active=false，已用订单/明细不受影响；审计 coupon.disable。"""
     c = db.get(Coupon, code)

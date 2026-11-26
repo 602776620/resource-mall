@@ -12,7 +12,6 @@
 > 50 → 429，消息含剩余窗口。Redis 不可用 → 降级查 download_logs 近 7 天 COUNT；
 DB 也不可用 → 503（文件交付宁缺毋滥，05 §4 降级原则）。
 """
-import ipaddress
 from datetime import timedelta
 
 from fastapi import status
@@ -24,6 +23,7 @@ from app.core import signed_link
 from app.core.config import settings
 from app.core.deps import get_redis
 from app.core.exceptions import BizError
+from app.core.iputil import sanitize_ip
 from app.db.models import DownloadLog
 from app.services.order_service import _utcnow, get_user_order
 
@@ -73,26 +73,6 @@ def _quota_from_db(db: Session, order_id: int) -> int:
 def _remaining_hours(ttl: int) -> int:
     """429 文案：配额窗口剩余时间（向上取整小时，最小 1）。"""
     return max(1, (ttl + 3599) // 3600)
-
-
-def _sanitize_ip(value: str | None) -> str | None:
-    """归一化客户端 IP 为合法 IPv4/IPv6 字符串；非法（如测试客户端 'testclient'、
-    代理塞入的垃圾值）→ None（存 NULL），避免 INET 列插入 500。"""
-    if not value:
-        return None
-    v = value.strip()
-    # 候选：原值；若形如 "ip:port"（IPv4）再补一个去掉端口的候选。
-    candidates = [v]
-    if v.count(":") == 1:
-        candidates.append(v.split(":", 1)[0])
-    for cand in candidates:
-        try:
-            addr = ipaddress.ip_address(cand)
-        except ValueError:
-            continue
-        # IPv4 映射 IPv6（::ffff:a.b.c.d）→ 取 IPv4 部分，存库更干净
-        return str(addr.ipv4_mapped) if addr.version == 6 and addr.ipv4_mapped else str(addr)
-    return None
 
 
 def _check_and_count(db: Session, order_id: int) -> None:
@@ -156,7 +136,7 @@ def issue(
     db.add(
         DownloadLog(
             order_id=o.id,
-            ip=_sanitize_ip(ip),
+            ip=sanitize_ip(ip),
             user_agent=(user_agent or "")[:500] or None,
             created_at=_utcnow(),
         )

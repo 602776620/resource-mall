@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.deps import get_db, require_admin
 from app.core.exceptions import BizError
+from app.core.rate_limit import rl_write_ip
 from app.db.models import AuditLog, Order, Product, User
 from app.schemas.admin import AdminUserOut, AuditLogOut, StatsOut
 from app.schemas.product import Paged
@@ -105,6 +106,7 @@ def toggle_user(
     request: Request,
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
+    _: None = Depends(rl_write_ip),
 ) -> AdminUserOut:
     """启用/禁用用户（04 §6）：仅翻转 is_active；禁禁用自己 / 最后一个启用管理员（409）；审计 user.toggle。"""
     target = db.get(User, user_id)

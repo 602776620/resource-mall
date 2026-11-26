@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.core import signed_link, storage
 from app.core.deps import get_db, require_admin
 from app.core.exceptions import BizError
+from app.core.rate_limit import rl_write_ip
 from app.db.models import Product, User
 from app.schemas.product import (
     CATEGORIES,
@@ -266,6 +267,7 @@ async def admin_create(
     preview_images: list[UploadFile] | None = File(None),
     preview_files: list[UploadFile] | None = File(None),
     file: UploadFile | None = File(None),
+    _: None = Depends(rl_write_ip),
 ):
     # 05 §8：资源文件 ≤ 2GB（MIME/扩展名白名单在 storage.save_upload）
     saved: dict = {}
@@ -316,6 +318,7 @@ async def admin_update(
     preview_images: list[UploadFile] | None = File(None),
     preview_files: list[UploadFile] | None = File(None),
     file: UploadFile | None = File(None),
+    _: None = Depends(rl_write_ip),
 ):
     saved: dict = {}
     try:
@@ -355,6 +358,7 @@ async def admin_update(
 def admin_list_it(
     product_id: int, request: Request, db: Session = Depends(get_db),
     current: User = Depends(require_admin),
+    _: None = Depends(rl_write_ip),
 ):
     p = product_service.set_listed(
         db, admin_id=current.id, ip=_client_ip(request), product_id=product_id, listed=True
@@ -366,6 +370,7 @@ def admin_list_it(
 def admin_unlist(
     product_id: int, request: Request, db: Session = Depends(get_db),
     current: User = Depends(require_admin),
+    _: None = Depends(rl_write_ip),
 ):
     p = product_service.set_listed(
         db, admin_id=current.id, ip=_client_ip(request), product_id=product_id, listed=False
@@ -377,6 +382,7 @@ def admin_unlist(
 def admin_delete(
     product_id: int, request: Request, db: Session = Depends(get_db),
     current: User = Depends(require_admin),
+    _: None = Depends(rl_write_ip),
 ):
     product_service.delete_admin_product(
         db, admin_id=current.id, ip=_client_ip(request), product_id=product_id

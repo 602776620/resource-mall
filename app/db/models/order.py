@@ -14,6 +14,7 @@ from sqlalchemy import (
     String,
     text,
 )
+from sqlalchemy.dialects.postgresql import INET
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql import func
 
@@ -73,6 +74,7 @@ class Order(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+    client_ip: Mapped[str | None] = mapped_column(INET, nullable=True)  # 限流 DB 兜底计数（T10）
 
     def __repr__(self) -> str:  # pragma: no cover
         return f"<Order order_no={self.order_no!r} status={self.pay_status}>"

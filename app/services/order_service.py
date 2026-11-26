@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, aliased
 
 from app.core.config import settings
 from app.core.exceptions import BizError
+from app.core.iputil import sanitize_ip
 from app.db.models import Coupon, CouponUsage, DownloadLog, Order, Product, User
 from app.schemas.order import (
     AdminOrderDetailOut,
@@ -79,7 +80,14 @@ def order_detail_out(o: Order, p: Product | None) -> OrderDetailOut:
 
 # ---- 用户侧（04 §5）----
 
-def create_order(db: Session, *, user_id: int, product_id: int, coupon_code: str | None = None) -> Order:
+def create_order(
+    db: Session,
+    *,
+    user_id: int,
+    product_id: int,
+    coupon_code: str | None = None,
+    client_ip: str | None = None,
+) -> Order:
     """服务端算价 + 券原子试扣（03 铁律 2/3）。同事务，券试扣失败整体回滚。"""
     p = db.get(Product, product_id)
     if p is None or not p.is_listed:
@@ -111,6 +119,7 @@ def create_order(db: Session, *, user_id: int, product_id: int, coupon_code: str
         expire_at=now + timedelta(minutes=settings.order_expire_minutes),
         created_at=now,
         updated_at=now,
+        client_ip=sanitize_ip(client_ip),
     )
     db.add(order)
     db.flush()  # 拿到 order.id 供 coupon_usages

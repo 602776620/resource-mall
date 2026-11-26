@@ -44,7 +44,7 @@ def db():
         with session.begin():
             session.execute(
                 text(
-                    "TRUNCATE audit_logs, coupon_usages, download_logs, coupons, "
+                    "TRUNCATE audit_logs, coupon_usages, download_logs, login_failures, coupons, "
                     "orders, products, refresh_tokens, users "
                     "RESTART IDENTITY CASCADE"
                 )
@@ -67,3 +67,17 @@ def client(db):  # noqa: F841 - db fixture 保证清表；client 挂 .session �
     with TestClient(app) as c:
         c.session = db  # 测试侧数据准备入口（与 app 同库同会话池）
         yield c
+
+
+@pytest.fixture(autouse=True)
+def _clean_rl_redis():
+    """限流/配额 Redis key 用例间隔离（T10）；Redis 不可用时静默跳过。"""
+    yield
+    try:
+        from app.core.deps import get_redis
+
+        r = get_redis()
+        for key in [*r.scan_iter("rl:*"), *r.scan_iter("dl:quota:*")]:
+            r.delete(key)
+    except Exception:  # noqa: BLE001 - 测试隔离 best-effort
+        pass

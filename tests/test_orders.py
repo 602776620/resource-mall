@@ -410,3 +410,41 @@ def test_admin_requires_admin_role(client, db):
                        headers=_auth(u)).status_code == 403
     assert client.post(f"{API}/admin/orders/{no}/revoke", json={"reason": "足够长的撤销理由"},
                        headers=_auth(u)).status_code == 403
+
+
+def test_concurrent_confirm_route_exactly_one_ok(client, db):
+    """P4-2：2 并发管理员核销同一订单（route 级）→ 恰好 1 个 200 + 1 个 409 CONFLICT。"""
+    from concurrent.futures import ThreadPoolExecutor
+
+    import httpx
+
+    from app.main import app
+
+    u = _mk_user(client, username="alice")
+    p = _mk_product(client)
+    no = client.post(f"{API}/orders", json={"product_id": p.id},
+                     headers=_auth(u)).json()["order_no"]
+    admin = _mk_user(client, username="adm_alice", admin=True)
+    h = _auth(admin)
+
+    def _confirm(_: int) -> tuple[int, str | None]:
+        # httpx 0.28: ASGITransport 仅支持 AsyncClient（同步 Client 无 __enter__）。
+        # 每线程 asyncio.run 新事件循环，保持 route 级 2 并发语义。
+        import asyncio
+
+        async def _go() -> tuple[int, str | None]:
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app), base_url="http://test"
+            ) as c:
+                r = await c.post(
+                    f"{API}/admin/orders/{no}/confirm",
+                    json={"pay_channel": "wechat"}, headers=h,
+                )
+                return r.status_code, r.json().get("error", {}).get("code")
+
+        return asyncio.run(_go())
+
+    with ThreadPoolExecutor(max_workers=2) as ex:
+        results = sorted(ex.map(_confirm, range(2)))
+
+    assert results == [(200, None), (409, "CONFLICT")], results

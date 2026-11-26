@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user, get_db
+from app.core.rate_limit import rl_write_ip
 from app.db.models import User
 from app.schemas.auth import ChangePasswordIn, UserOut
 from app.services import auth_service
@@ -20,6 +21,7 @@ def change_password(
     data: ChangePasswordIn,
     current: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    _: None = Depends(rl_write_ip),
 ) -> dict:
     auth_service.change_password(db, current, data)
     return {}

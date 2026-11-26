@@ -4,6 +4,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user, get_db, require_admin
+from app.core.rate_limit import rl_download_user, rl_order_ip, rl_write_ip
 from app.db.models import Product, User
 from app.services import download_service
 from app.schemas.order import (
@@ -32,13 +33,15 @@ def _client_ip(request: Request) -> str | None:
 @router.post("", response_model=OrderOut, status_code=201)
 def create_order(
     data: OrderCreateIn,
-    request: Request,  # noqa: ARG001 - IP 仅下单限流用（T10），此处占位
+    request: Request,
     current: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    _: None = Depends(rl_order_ip),
 ) -> OrderOut:
     return order_service._order_out(
         order_service.create_order(
-            db, user_id=current.id, product_id=data.product_id, coupon_code=data.coupon_code
+            db, user_id=current.id, product_id=data.product_id, coupon_code=data.coupon_code,
+            client_ip=_client_ip(request),
         )
     )
 
@@ -70,7 +73,8 @@ def cancel_order(order_no: str, current: User = Depends(get_current_user), db: S
 
 @router.post("/{order_no}/paid-submitted", response_model=OrderOut)
 def paid_submitted(
-    order_no: str, data: PaidSubmitIn, current: User = Depends(get_current_user), db: Session = Depends(get_db)
+    order_no: str, data: PaidSubmitIn, current: User = Depends(get_current_user), db: Session = Depends(get_db),
+    _: None = Depends(rl_write_ip),
 ) -> OrderOut:
     return order_service._order_out(
         order_service.submit_paid(db, user_id=current.id, order_no=order_no, note=data.note)
@@ -88,6 +92,7 @@ def download(
     request: Request,
     current: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    _: None = Depends(rl_download_user),
 ) -> RedirectResponse:
     token = download_service.issue(
         db,
@@ -135,6 +140,7 @@ def admin_confirm(
     request: Request,
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
+    _: None = Depends(rl_write_ip),
 ) -> OrderOut:
     return order_service._order_out(
         order_service.confirm_order(
@@ -155,6 +161,7 @@ def admin_revoke(
     request: Request,
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
+    _: None = Depends(rl_write_ip),
 ) -> OrderOut:
     return order_service._order_out(
         order_service.revoke_order(

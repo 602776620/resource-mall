@@ -11,7 +11,8 @@ from sqlalchemy.orm import Session
 from app.core.exceptions import BizError
 from app.core import security
 from app.core.config import settings
-from app.db.models import RefreshToken, User
+from app.core.iputil import sanitize_ip
+from app.db.models import LoginFailure, RefreshToken, User
 from app.schemas.auth import (
     AuthResult,
     ChangePasswordIn,
@@ -82,7 +83,7 @@ def register(db: Session, data: RegisterIn) -> AuthResult:
     return result
 
 
-def login(db: Session, data: LoginIn) -> AuthResult:
+def login(db: Session, data: LoginIn, *, ip: str | None = None) -> AuthResult:
     account = data.account.strip()
     email_q = account.lower()
     user = db.execute(
@@ -91,6 +92,9 @@ def login(db: Session, data: LoginIn) -> AuthResult:
 
     # 统一 401：用户不存在 / 密码错 同一措辞（06 §4 防枚举）
     if user is None or not security.verify_password(data.password, user.password_hash):
+        # T10：登录失败留痕（Redis 挂时限流 DB 兜底计数用）
+        db.add(LoginFailure(ip=sanitize_ip(ip)))
+        db.commit()
         raise BizError("账号或密码错误", status=401, code="BAD_CREDENTIALS")
 
     # 参数升级顺带重哈希

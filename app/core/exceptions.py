@@ -9,15 +9,30 @@ class BizError(Exception):
     status: int = 400
     code: str = "BAD_REQUEST"
 
-    def __init__(self, message: str, *, status: int | None = None, code: str | None = None) -> None:
+    headers: dict[str, str] | None = None
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        status: int | None = None,
+        code: str | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> None:
         super().__init__(message)
         if status is not None:
             self.status = status
         if code is not None:
             self.code = code
+        if headers is not None:
+            self.headers = headers
 
 
 def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(BizError)
     async def biz_error_handler(_: Request, exc: BizError) -> JSONResponse:
-        return JSONResponse(status_code=exc.status, content={"error": {"code": exc.code, "message": str(exc)}})
+        return JSONResponse(
+            status_code=exc.status,
+            content={"error": {"code": exc.code, "message": str(exc)}},
+            headers=exc.headers,
+        )
