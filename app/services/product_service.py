@@ -6,7 +6,7 @@ from typing import Any
 from sqlalchemy import bindparam, func, select, text
 from sqlalchemy.orm import Session
 
-from app.core import signed_link, storage
+from app.core import home_cache, signed_link, storage
 from app.core.exceptions import BizError
 from app.services import audit_service
 from app.db.models import Order, Product
@@ -73,9 +73,26 @@ def list_products(
     price_max_cents: int | None = None,
     page: int = 1,
     page_size: int = 20,
-) -> tuple[list[Product], int]:
+) -> tuple[list[ProductOut], int]:
     """仅 is_listed。keyword 匹配 title 或 tags 任一含词（04 §4 指定 SQL 形态，
-    参数化 text()；06 §5：keyword 只进 LIKE 参数）。"""
+    参数化 text()；06 §5：keyword 只进 LIKE 参数）。
+
+    05 §6：先查首页列表缓存（TTL 120s）；未命中查 DB 并写缓存；Redis 故障降级直查。
+    """
+    key = home_cache.build_key(
+        category=category,
+        keyword=keyword,
+        sort=sort,
+        price_min_cents=price_min_cents,
+        price_max_cents=price_max_cents,
+        page=page,
+        page_size=page_size,
+    )
+    cached = home_cache.get(key)
+    if cached is not None:
+        cached_items, total = cached
+        return [ProductOut(**d) for d in cached_items], total
+
     q = select(Product).where(Product.is_listed.is_(True))
     if category:
         q = q.where(Product.category == category)
@@ -101,7 +118,9 @@ def list_products(
     else:  # new（默认）
         q = q.order_by(Product.created_at.desc(), Product.id.desc())
     items = list(db.execute(q.offset((page - 1) * page_size).limit(page_size)).scalars())
-    return [product_out(p, signed=True) for p in items], total
+    out = [product_out(p, signed=True) for p in items]
+    home_cache.set(key, [it.model_dump() for it in out], total)
+    return out, total
 
 
 def get_public_product(db: Session, product_id: int) -> Product:
@@ -188,6 +207,7 @@ def create_admin_product(
         )
     db.commit()
     db.refresh(p)
+    home_cache.invalidate()  # 05 §6：商品增删改/上下架后主动 DEL
     return p
 
 
@@ -243,6 +263,7 @@ def update_admin_product(
     )
     db.commit()
     db.refresh(p)
+    home_cache.invalidate()  # 05 §6：商品增删改/上下架后主动 DEL
     return p
 
 
@@ -263,6 +284,7 @@ def set_listed(
     )
     db.commit()
     db.refresh(p)
+    home_cache.invalidate()  # 05 §6：商品增删改/上下架后主动 DEL
     return p
 
 
@@ -288,6 +310,7 @@ def delete_admin_product(
     )
     db.delete(p)
     db.commit()
+    home_cache.invalidate()  # 05 §6：商品增删改/上下架后主动 DEL
 
 
 def admin_list_products(

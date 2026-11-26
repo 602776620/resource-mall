@@ -71,13 +71,13 @@ def client(db):  # noqa: F841 - db fixture 保证清表；client 挂 .session �
 
 @pytest.fixture(autouse=True)
 def _clean_rl_redis():
-    """限流/配额 Redis key 用例间隔离（T10）；Redis 不可用时静默跳过。"""
+    """限流/配额/首页缓存 Redis key 用例间隔离；Redis 不可用时静默跳过。"""
     yield
     try:
         from app.core.deps import get_redis
 
         r = get_redis()
-        for key in [*r.scan_iter("rl:*"), *r.scan_iter("dl:quota:*")]:
+        for key in [*r.scan_iter("rl:*"), *r.scan_iter("dl:quota:*"), *r.scan_iter("cache:home:*")]:
             r.delete(key)
     except Exception:  # noqa: BLE001 - 测试隔离 best-effort
         pass
