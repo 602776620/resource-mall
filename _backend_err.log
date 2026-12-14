@@ -1,0 +1,12 @@
+INFO:     Will watch for changes in these directories: ['D:\\03_gitProject\\programs\\resource-mall']
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+INFO:     Started reloader process [43260] using WatchFiles
+INFO:     Started server process [12736]
+INFO:     Waiting for application startup.
+2026-11-26 14:56:27,468 INFO app: background tasks started: order-expiry(60s) / health-probe(30s) / token-cleanup(daily 03:00)
+INFO:     Application startup complete.
+INFO:     Started server process [31756]
+INFO:     Waiting for application startup.
+2026-12-04 13:18:39,042 INFO app: background tasks started: order-expiry(60s) / health-probe(30s) / token-cleanup(daily 03:00)
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
