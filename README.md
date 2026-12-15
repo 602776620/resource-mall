@@ -37,11 +37,11 @@ echo "<管理员密码>" | python -m app.seed_admin --username admin --email adm
 启动前后端：
 
 ```powershell
-uvicorn app.main:app --reload     # 后端 :8000
-cd web; npm run dev                # 前端 :5173（proxy 转发到 8000）
+uvicorn app.main:app --reload     # 后端 :8001（本机 8000/5173 被其他项目容器常驻占用，2026-12-14 起改 8001/5174）
+cd web; npm run dev                # 前端 :5174（proxy 转发到 8001）
 ```
 
-验收：`GET http://127.0.0.1:8000/health` 返回 db/redis 双 OK（任一 fail 即 503，见 08 §7）。
+验收：`GET http://127.0.0.1:8001/health` 返回 db/redis 双 OK（任一 fail 即 503，见 08 §7）。
 
 ## 环境变量
 
@@ -64,7 +64,7 @@ python -c "import secrets;print(secrets.token_hex(16))"
 | `UPLOAD_ROOT` | 上传目录 | `uploads` |
 | `DOWNLOAD_ROOT` | 下载目录 | `downloads` |
 | `MAX_RESOURCE_MB` | 单文件大小上限（MB） | `2048` |
-| `CORS_ORIGINS` | 允许跨域来源（逗号分隔） | `http://127.0.0.1:5173` |
+| `CORS_ORIGINS` | 允许跨域来源（逗号分隔） | `http://127.0.0.1:5174` |
 | `ORDER_EXPIRE_MINUTES` | 订单待支付过期（分钟） | `30` |
 | `DOWNLOAD_QUOTA` | 下载配额（次） | `50` |
 | `DOWNLOAD_WINDOW_DAYS` | 下载配额窗口（天） | `7` |
@@ -100,6 +100,7 @@ cd web; npm run build
 ## 常见问题
 
 - 端口 5432/6379 被占 → 改 compose 宿主机映射端口并同步 `.env`（实测 6379 被系统 redis-server.exe 占用，Redis 已映射 `127.0.0.1:16379:6379`）。
+- 端口 8000/5173 被占 → 本机 pomodoro 项目容器常驻占用，本项目后端/前端已改为 **8001/5174**（`web/vite.config.ts` proxy target 与 `.env` CORS 同步）。
 - Docker Hub 直拉不通 → 镜像源前缀：`docker pull docker.m.daocloud.io/library/postgres:16` 后 `docker tag` 为 `postgres:16`（`redis:7` 同理）。
 - `pip install` 报 psycopg 编译错 → 用 `psycopg[binary]`（requirements 已锁）。
 - 前端 proxy 502 → 后端未起或端口错（`web/vite.config.ts` proxy target 8000）。

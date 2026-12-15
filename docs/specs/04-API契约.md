@@ -2,7 +2,7 @@
 
 ## 0. 全局约定
 
-- Base：`http://127.0.0.1:8000/api/v1`（dev 前端 proxy 转发，见 08 号）
+- Base：`http://127.0.0.1:8001/api/v1`（dev 前端 proxy 转发，见 08 号；本机 8000 被其他项目容器占用，2026-12-14 起后端改 8001）
 - 格式：JSON（UTF-8）；文件上传用 `multipart/form-data`
 - 鉴权：`Authorization: Bearer <access_token>`（15min）；401 后前端用 refresh_token 调 `/auth/refresh` 换新对（**轮换**：旧 refresh 立即失效）
 - 统一错误体：
